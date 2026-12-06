@@ -816,6 +816,8 @@ ServantEditor::ServantEditor (ServantProcessor& p)
     linkLabel.setText ("Not linked. The Servant works with The Master: put The Master last on your master bus and use its MY PLUGINS mode.", juce::dontSendNotification);
     linkLabel.setColour (juce::Label::textColourId, pal::paintDim);
 
+    addChildComponent (updateBadge);
+    updateBadge.setFont (tex::stencil (13.0f));
     setSize (1060, 840);
     updateStatus();
     startTimerHz (30);
@@ -862,6 +864,7 @@ void ServantEditor::resized()
     logoArea  = { 114, 8, 400, 70 };
     badgeArea = { 548, 14, 260, 86 };
     crestArea = { 556, 19, 76, 76 };
+    updateBadge.setBounds (crestArea.getRight() + 6, badgeArea.getY() + 57, badgeArea.getRight() - crestArea.getRight() - 14, 18);   // over "WE MAKE MUSIC"
     roleArea = { 842, 14, 200, 86 };
     roleBox.setBounds (842, 38, 200, 28);
     stripeArea = { 0, 110, getWidth(), 18 };

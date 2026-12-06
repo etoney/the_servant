@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "PluginProcessor.h"
+#include "CDUpdate.h"
 
 class ServantLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -133,6 +134,8 @@ private:
 
     std::vector<Plate> plates;
     juce::Rectangle<int> logoArea, badgeArea, crestArea, roleArea, stripeArea;
+    // "UPDATE" lamp on the Castle Danger plate, shown when the site lists a newer version
+    cdupdate::Badge updateBadge { "servant", JucePlugin_VersionString, "https://castledangermusic.com/project/the-master-mix-system/#download" };
     juce::Image backdrop, logoImage;
     int lastVersion = -1;
     float phase = 0.0f;
