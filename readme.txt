@@ -26,7 +26,7 @@ CONTENTS
   6. macOS: unblocking an unsigned plugin (quarantine)
   7. Using subfolders to organize plugins
   8. Windows: installing the VST3
-  9. Getting your DAW to see the plugin (Fender Studio Pro + others)
+  9. Getting your DAW to see the plugin
  10. Updating to a new version
  11. Uninstalling
  12. Troubleshooting
@@ -35,7 +35,7 @@ CONTENTS
 -------------------------------------------------------------------------------
 1. BEFORE YOU START
 -------------------------------------------------------------------------------
-  a. Quit your DAW (Fender Studio Pro, Logic, Ableton, etc.) completely.
+  a. Quit your DAW completely.
      Most DAWs only look for new plugins when they start up.
 
   b. Unzip the download. Double-click the .zip. You should end up with a
@@ -141,8 +141,8 @@ and "Components" (capital C).
 -------------------------------------------------------------------------------
 5. macOS: INSTALLING THE AU (.component)
 -------------------------------------------------------------------------------
-Logic Pro and GarageBand ONLY load AU plugins. Fender Studio Pro, Ableton
-and others can use either the AU or the VST3.
+Some Mac DAWs ONLY load AU plugins; most can use either the AU or the
+VST3. If you're not sure which yours uses, install both.
 
   Finder:
       1. Open ~/Library/Audio/Plug-Ins/Components/ (create it first if
@@ -226,8 +226,7 @@ You can put VST3 plugins in subfolders, for example by company:
 
   Custom folders outside the standard locations (e.g. an external drive) only
   work if your DAW lets you add that folder to its plugin search list
-  (Studio Pro does, see section 9). The standard folders above are more
-  reliable.
+  (see section 9). The standard folders above are more reliable.
 
 
 -------------------------------------------------------------------------------
@@ -264,34 +263,25 @@ Windows has no AU format. Use TheServant.vst3.
 -------------------------------------------------------------------------------
 9. GETTING YOUR DAW TO SEE THE PLUGIN
 -------------------------------------------------------------------------------
-FENDER STUDIO PRO
-  1. Start Studio Pro after installing. It scans for new plugins on startup.
-  2. Open the Browse panel > Effects. Look under "Castle Danger" or
+  1. Start your DAW after installing. Most DAWs scan for new plugins when
+     they start.
+  2. Open your DAW's effects browser. Look under "Castle Danger" or
      search for "TheServant".
   3. Drag TheServant onto a track, bus or your master (it is an insert
      effect, like an EQ or compressor). On the master, put it last.
 
   If it doesn't appear:
-     a. Open the Locations settings:
-          macOS:   Studio Pro menu > Preferences > Locations > VST Plug-ins
-          Windows: Studio Pro menu > Options > Locations > VST Plug-ins
-     b. Make sure your VST3 folder is listed. If not, click Add, choose
-        the folder (or drag it in from Finder/Explorer), and click Apply.
-     c. If TheServant ever crashed or failed to load, Studio Pro may have put it
-        on its blocklist. Click "Reset Blocklist" on the same page.
-     d. Restart Studio Pro.
-
-LOGIC PRO / GARAGEBAND (AU only)
-  - Logic Pro > Settings > Plug-in Manager. Find TheServant, select it,
-    click "Reset & Rescan Selection".
-
-ABLETON LIVE
-  - Settings > Plug-ins. Turn on "Use VST3 Plug-In System Folders" (and
-    "Use Audio Units" on Mac). Hold Option/Alt and click Rescan.
-
-OTHER DAWs
-  - Look for "Plug-in Manager", "Rescan", or "Plug-in Locations" in the
-    settings, and make sure the standard VST3 folder is included.
+     a. Open your DAW's plugin settings (look for "Plug-in Manager",
+        "Plug-in Locations", "VST Plug-ins" or "Rescan").
+     b. Make sure the standard VST3 folder is included (and, on a Mac,
+        that Audio Units are turned on). If not, add it and apply.
+     c. If TheServant ever crashed or failed to load, your DAW may have
+        blocked or disabled it. Look for a blocklist or "disabled plug-ins"
+        list on the same page and clear it.
+     d. Rescan, or quit and restart your DAW.
+     e. Mac DAWs that only load AU plugins: make sure the .component is
+        installed (section 5), then clear the AU cache (section 10, step 3)
+        and rescan.
 
 
 -------------------------------------------------------------------------------
