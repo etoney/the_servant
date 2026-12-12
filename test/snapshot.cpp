@@ -184,6 +184,32 @@ int main (int argc, char** argv)
         check (hs2 == 0 && fl2 < -80.0f, "NOISE: a clean track has no hum and a floor under -80 dB (" + juce::String (fl2, 0) + " dB)");
     }
 
+    //==== 0b) INPUT: the raw level is read before INPUT, and INPUT is plain gain
+    {
+        ServantProcessor ip;
+        setP (ip, "match", 0); setP (ip, "cleanOn", 0); setP (ip, "resOn", 0); setP (ip, "toneOn", 0);
+        // a part at -30 dBFS RMS that plays 4 s, rests 2 s, plays 4 s
+        Gen tone = [&] (int64_t n, int) { const double t = (double) n / sr; return (t > 4.0 && t < 6.0) ? 0.0f : (float) (std::sqrt (2.0) * 0.0316228 * std::sin (2 * juce::MathConstants<double>::pi * 220 * t)); };
+        render (ip, tone, 10.0, 0.0);
+        auto im = ip.getEngine().inMeter.read();
+        check (std::abs (im.levelDb + 30.0f) < 0.6f && im.seconds > 7.5f && im.seconds < 8.5f,
+               "INPUT meter: the raw level while playing (" + juce::String (im.levelDb, 1) + " dB over " + juce::String (im.seconds, 1) + " s; the rest doesn't count)");
+        const auto dryOut = render (ip, tone, 3.0, 1.0, sr, false);
+        ip.getEngine().inMeter.resetRequested = true;
+        setP (ip, "input", 12.0f);
+        const auto wetOut = render (ip, tone, 3.0, 1.0, sr, false);
+        im = ip.getEngine().inMeter.read();
+        const double d = rmsDb (wetOut.l) - rmsDb (dryOut.l);
+        check (std::abs (d - 12.0) < 0.3, "INPUT +12 dB makes the track 12 dB louder (" + juce::String (d, 2) + " dB)");
+        check (std::abs (im.levelDb + 30.0f) < 0.6f, "the INPUT meter reads the recording before INPUT, so it doesn't move (" + juce::String (im.levelDb, 1) + " dB)");
+        // drums: short hits, judged by how loud the hits get
+        Gen hits = [&] (int64_t n, int) { const double t = std::fmod ((double) n / sr, 0.5); return (float) (0.5 * std::exp (-t * 40.0) * std::sin (2 * juce::MathConstants<double>::pi * 60 * t)); };
+        ServantProcessor kp; render (kp, hits, 8.0, 0.0);
+        const auto km = kp.getEngine().inMeter.read();
+        check (km.hitDb > -9.0f && km.hitDb < -5.0f && km.levelDb < km.hitDb - 6.0f,
+               "INPUT meter: drum hits read by their peaks (" + juce::String (km.hitDb, 1) + " dB hits, " + juce::String (km.levelDb, 1) + " dB average)");
+    }
+
     //==== 1) role rules
     {
         float flat[svt::kBands];

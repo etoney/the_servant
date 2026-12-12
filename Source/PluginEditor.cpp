@@ -748,6 +748,7 @@ ServantEditor::ServantEditor (ServantProcessor& p)
 
     // ---- MIX LINK (Castle Danger Link to The Master)
     compKnob = &makeKnob ("comp", "AMOUNT", "Compressor amount. The threshold follows the track's own level, so it works the same on any track. The Master sets this when the track's peaks stick out of the mix.");
+    inputKnob = &makeKnob ("input", "GAIN", "Gain before everything else in The Servant, so the track reaches its EQ, compressor and the plugins after it at an even level. Overlord's GAIN STAGE sets it from the raw recording; move it any time. Plain gain: it doesn't change the sound.");
     trimKnob = &makeKnob ("trim", "LEVEL", "The track's level in the mix, after MATCH (so it really changes the balance). The Master sets this to balance the mix; move it any time.");
     deessKnob = &makeKnob ("deess", "AMOUNT", "How hard the de-esser turns down the \"s\" sounds. Only the top end is turned down, and only while an \"s\" is there. The Master sets this when the track is sibilant.");
     deessHzKnob = &makeKnob ("deessHz", "FREQ", "Where the de-esser splits the sound: everything above it is turned down during an \"s\". Set from where this track's sibilance sits.");
@@ -878,8 +879,10 @@ void ServantEditor::resized()
     plates.push_back ({ "THE CURVE", { 326, 138, 718, 250 } });
     curve.setBounds (338, 162, 694, 214);
 
-    plates.push_back ({ "HOW HARD", { 16, 398, 170, 290 } });
-    placeKnob (*amountKnob, { 24, 440, 154, 196 });
+    plates.push_back ({ "HOW HARD", { 16, 398, 170, 166 } });
+    placeKnob (*amountKnob, { 30, 424, 142, 134 });
+    plates.push_back ({ "INPUT", { 16, 572, 170, 116 } });
+    placeKnob (*inputKnob, { 46, 594, 110, 90 });
 
     plates.push_back ({ "CLEAN-UP", { 196, 398, 170, 290 } });
     cleanOn.setBounds (208, 424, 146, 30);
@@ -1171,12 +1174,8 @@ void ServantEditor::buildBackdrop()
     {
         g.setColour (juce::Colours::black.withAlpha (0.7f)); g.fillRoundedRectangle (rr.toFloat().expanded (4.0f), 6.0f);
     }
-    {   // stamped hint under AMOUNT
-        auto h1 = tex::distressedText ("100% = AS DECIDED.", 150, 14, tex::stencil (12.5f), pal::signalHot.withAlpha (0.9f), juce::Justification::centred, scale, 0.18f, 61, 0.14f);
-        auto h2 = tex::distressedText ("TURN IT DOWN TO TASTE.", 150, 14, tex::plainBold (9.0f), pal::paint.withAlpha (0.75f), juce::Justification::centred, scale, 0.18f, 62, 0.14f);
+    {   // stamped hints
         g.setOpacity (1.0f);
-        g.drawImage (h1, juce::Rectangle<float> (26.0f, 644.0f, 150.0f, 14.0f));
-        g.drawImage (h2, juce::Rectangle<float> (26.0f, 660.0f, 150.0f, 14.0f));
         auto h3 = tex::distressedText ("ONLY CUTS WHILE IT RINGS.", 260, 14, tex::plainBold (9.5f), pal::paint.withAlpha (0.7f), juce::Justification::centred, scale, 0.18f, 63, 0.16f);
         g.drawImage (h3, juce::Rectangle<float> (391.0f, 612.0f, 260.0f, 14.0f));
         auto h4 = tex::distressedText ("CLICK A RED TRIANGLE ON THE CURVE", 260, 14, tex::plainBold (9.0f), pal::paintDim.withAlpha (0.8f), juce::Justification::centred, scale, 0.18f, 64, 0.1f);
