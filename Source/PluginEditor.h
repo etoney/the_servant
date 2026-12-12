@@ -104,7 +104,7 @@ private:
     ServantProcessor& proc;
     ServantLookAndFeel lnf;
     std::vector<std::unique_ptr<Knob>> knobs;
-    Knob *compKnob = nullptr, *trimKnob = nullptr, *deessKnob = nullptr, *deessHzKnob = nullptr, *transAtkKnob = nullptr, *transSusKnob = nullptr;
+    Knob *compKnob = nullptr, *trimKnob = nullptr, *inputKnob = nullptr, *deessKnob = nullptr, *deessHzKnob = nullptr, *transAtkKnob = nullptr, *transSusKnob = nullptr;
     juce::ToggleButton transOn { "ON" };
     juce::Label transMove;
     float transShown = 0.0f;

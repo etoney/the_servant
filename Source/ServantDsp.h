@@ -509,6 +509,7 @@ struct Params
     bool match = true, compare = false;
     bool compOn = false; float comp = 0.0f;   // 0..1: program-dependent compressor (set by The Master, or by hand)
     int compStyle = 3;                        // 0 PUNCH, 1 SMOOTH, 2 TIGHT, 3 GLUE (resolved from the ROLE when on AUTO)
+    float inputDb = 0.0f;                     // INPUT gain BEFORE everything else (gain staging)
     float trimDb = 0.0f;                      // output trim AFTER match, so it really changes the track's level in the mix
     bool deessOn = false; float deess = 0.4f, deessHz = 6500.0f;   // split-band de-esser: amount 0..1, split frequency
     bool transOn = false; float transAtk = 0.0f, transSus = 0.0f;  // transient shaper: -1..+1 each (more / less attack, longer / shorter tails)
@@ -647,6 +648,70 @@ private:
     int len = 48000, fill = 0;
 };
 
+// INPUT: how loud the raw recording is, BEFORE The Servant's INPUT gain, so the reading stays the same
+// whatever INPUT is set to. Every 50 ms window that isn't silence goes into two histograms (its RMS and
+// its peak). Overlord's GAIN STAGE reads them to set INPUT so every track reaches the plugins at an even
+// level: sustained parts by their average level, drums by how loud their hits are.
+class InputMeter
+{
+public:
+    static constexpr int kBins = 200;   // -94 .. +6 dB in 0.5 dB steps
+    void prepare (double rate) { win = std::max (1, (int) std::lround (rate * 0.05)); acc = 0; pk = 0; fill = 0; }
+    std::atomic<bool> resetRequested { false };
+
+    void push (const float* l, const float* r, int n) noexcept
+    {
+        if (resetRequested.exchange (false)) { for (auto& h : rmsH) h = 0; for (auto& h : pkH) h = 0; acc = 0; pk = 0; fill = 0; }
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = l[i], b = r != nullptr ? r[i] : a;
+            acc += 0.5 * ((double) a * a + (double) b * b);
+            pk = std::max (pk, std::max (std::abs (a), std::abs (b)));
+            if (++fill >= win) window();
+        }
+    }
+
+    // message thread. levelDb: the average level while it plays (quiet stretches 30 dB under its
+    // loudest part don't count); hitDb: the level its peaks reach most of the time (95th percentile of
+    // the windows' peaks), which is how drums are judged; peakDb: the highest peak.
+    struct Result { float levelDb = -120, hitDb = -120, peakDb = -120, seconds = 0; };
+    Result read() const
+    {
+        Result r;
+        int total = 0;
+        std::array<int, kBins> rh {}, ph {};
+        for (int b = 0; b < kBins; ++b) { rh[(size_t) b] = rmsH[(size_t) b].load(); ph[(size_t) b] = pkH[(size_t) b].load(); total += rh[(size_t) b]; }
+        r.seconds = total * 0.05f;
+        if (total == 0) return r;
+        // the loudest part, ignoring the odd stray window (top 0.5%)
+        int acc2 = 0, loudBin = kBins - 1;
+        for (int b = kBins - 1; b >= 0; --b) { acc2 += rh[(size_t) b]; if (acc2 > total / 200) { loudBin = b; break; } }
+        const float loud = centre (loudBin);
+        double pw = 0; int n = 0;
+        for (int b = 0; b < kBins; ++b)
+            if (rh[(size_t) b] > 0 && centre (b) >= loud - 30.0f) { pw += rh[(size_t) b] * std::pow (10.0, centre (b) / 10.0); n += rh[(size_t) b]; }
+        r.levelDb = n > 0 ? (float) (10.0 * std::log10 (pw / n)) : -120.0f;
+        int need = (int) std::ceil (0.95 * total), acc3 = 0;
+        for (int b = 0; b < kBins; ++b) { acc3 += ph[(size_t) b]; if (acc3 >= std::max (1, need)) { r.hitDb = centre (b); break; } }
+        for (int b = kBins - 1; b >= 0; --b) if (ph[(size_t) b] > 0) { r.peakDb = centre (b); break; }
+        return r;
+    }
+
+private:
+    static int bin (float db) { return juce::jlimit (0, kBins - 1, (int) ((db + 94.0f) * 2.0f)); }
+    static float centre (int b) { return -94.0f + (b + 0.5f) * 0.5f; }
+    void window() noexcept
+    {
+        const float rms = (float) (10.0 * std::log10 (std::max (1e-20, acc / fill)));
+        const float p = 20.0f * std::log10 (std::max (1e-10f, pk));
+        acc = 0; pk = 0; fill = 0;
+        if (rms < -70.0f) return;      // silence between parts: not part of how loud it plays
+        ++rmsH[(size_t) bin (rms)]; ++pkH[(size_t) bin (p)];
+    }
+    std::array<std::atomic<int>, kBins> rmsH {}, pkH {};
+    double acc = 0; float pk = 0; int fill = 0, win = 2400;
+};
+
 // The compressor's character. Same AMOUNT knob; the style decides how it reacts.
 struct CompStyle { float atkMs, relMs, ratioBase, ratioAmt, kneeDb, rmsMs; bool lookahead; float thrOff; const char* name; };
 inline const CompStyle& compStyle (int i)
@@ -675,6 +740,8 @@ public:
         sr = sampleRate;
         analyzer.prepare (sr);
         noise.prepare (sr);
+        inMeter.prepare (sr);
+        inGain = 1.0f;
         look = juce::roundToInt (0.005 * sr);
         dl.assign ((size_t) (look + 1) * 2, 0.0f);
         dd.assign ((size_t) (look + 1) * 2, 0.0f);
@@ -707,6 +774,7 @@ public:
     std::atomic<float> deGrDb { 0 };   // live de-esser gain reduction (read + reset by the editor)
     TransStats trans;
     NoiseMeter noise;
+    InputMeter inMeter;
     std::atomic<float> tsDb { 0 };     // live transient-shaper move, dB, biggest |move| since the editor last read it (signed)
 
     void process (juce::AudioBuffer<float>& buf, const Params& p) noexcept
@@ -715,6 +783,20 @@ public:
         if (n == 0 || nch == 0) return;
         float* L = buf.getWritePointer (0);
         float* R = nch > 1 ? buf.getWritePointer (1) : nullptr;
+        inMeter.push (L, R, n);   // the raw recording, before INPUT
+        {   // INPUT: plain gain (32-bit float, so nothing is lost), smoothed over ~50 ms so a change never clicks
+            const float target = juce::Decibels::decibelsToGain (juce::jlimit (-24.0f, 24.0f, p.inputDb));
+            if (std::abs (target - inGain) > 1e-6f || std::abs (inGain - 1.0f) > 1e-6f)
+            {
+                const float a = 1.0f - std::exp (-1.0f / (0.05f * (float) sr));
+                for (int i = 0; i < n; ++i)
+                {
+                    inGain += a * (target - inGain);
+                    L[i] *= inGain; if (R != nullptr) R[i] *= inGain;
+                }
+                if (std::abs (target - inGain) < 1e-5f) inGain = target;
+            }
+        }
         analyzer.push (L, R, n);
         noise.push (L, R, n);
         pickUpResonances();
@@ -959,7 +1041,7 @@ private:
     bool hpfOn = true, lpfOn = true, toneActive[kTone] {};
     float envN[kMaxRes] {}, envB[kMaxRes] {}, grSm[kMaxRes] {}, dRef[kMaxRes] {};
     float inPow = 1e-6f, outPow = 1e-6f, matchGain = 1.0f;
-    float compEnv = 0, compLvl = 1e-4f, compGr = 0, compRms = 0, trimGain = 1.0f;
+    float compEnv = 0, compLvl = 1e-4f, compGr = 0, compRms = 0, trimGain = 1.0f, inGain = 1.0f;
     std::vector<float> compDelay = std::vector<float> (241, 1.0f);
     int compDpos = 0;
     float compBuf[16] {};

@@ -131,6 +131,13 @@ THE KNOBS
                readout shows the move right now, in dB.
   TRIM         The track's level in the mix, applied AFTER MATCH, so it
                really changes the balance.
+  INPUT GAIN   Gain before everything else in The Servant (gain staging), so
+               the track reaches its EQ, compressor and the plugins after it
+               at an even level. Put The Servant in the track's first insert
+               slot and INPUT comes before every plugin. Plain gain: it
+               doesn't change the sound. Overlord's GAIN STAGE sets it from
+               the raw recording: sustained parts to -18 dBFS average, drums
+               by their hits to -10 dBFS.
 
   Any knob you turn yourself turns GOLD, so you can see what you changed.
   The Master leaves a gold HIGH-PASS / LOW-PASS alone.
